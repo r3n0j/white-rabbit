@@ -201,6 +201,10 @@ class StatuslineTest(RegistryCase):
             self.assertEqual(statusline.statusline_lines(reg.load(SID)), [])
             self.assertEqual(statusline.session_view(reg.load(SID))["display"], where)
 
+    def test_session_view_carries_the_note_link_setting(self):
+        self.configure(notes={"link": "obsidian"})
+        self.assertEqual(statusline.session_view(reg.load(SID))["notes_link"], "obsidian")
+
     def plain(self, lines):
         return [re.sub(r"\033\]8;;[^\033]*\033\\|\033\[[\d;]*m", "", line) for line in lines]
 

@@ -15,6 +15,7 @@ export type PastTodo = { text: string; at: string | null }
 export type Placement = 'band' | 'hint' | 'mode' | 'turn'
 export type Tab = 'todo' | 'mr' | 'notes' | 'git' | 'help'
 export type Display = 'statusline' | 'band' | 'off'
+export type NotesLink = 'obsidian' | 'file' | 'none'
 export type Wake = 'off' | 'each' | 'all'
 export type Palette = 'default' | 'matrix' | 'night' | 'forest' | 'ember'
 export type View = {
@@ -30,6 +31,7 @@ export type View = {
   update?: string | null
   version?: string | null
   display?: Display
+  notes_link?: NotesLink
 }
 export type Git = {
   branch: string

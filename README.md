@@ -236,14 +236,14 @@ merged. Turn it on with:
 
 It links `~/.claude/white-rabbit-panel` to the installed panel and adds that link to
 `env.CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, next to the folders already there,
-and binds `alt+r` (show or hide the pane) and `alt+1` … `alt+5` (To-do, MR, Notes, Git and Help
+and binds `alt+r` (show or hide the pane) and `alt+1` … `alt+5` (To-do, MR, Notes, Git and Settings
 tabs) in `~/.claude/keybindings.json`, leaving any key already bound alone;
 `white-rabbit update` keeps the link on the new version. A session loads it when it starts; a
 running one picks it up once resumed. The pane opens with the session, unless it was hidden
 when last shown: its open or hidden state is kept across sessions.
 
     /rabbit                              show or hide the pane
-    /rabbit help                         about, update, shortcuts and commands (also the ? Help tab)
+    /rabbit help                         about, update, shortcuts and commands (also the ⚙ Settings tab)
     /rabbit-todo … /rabbit-help          open a tab, or hide the pane when that tab shows (alt+1 … alt+5)
     /rabbit display [statusline|band|off]  where the MR, Notes and Next lines show
     /rabbit place [band|hint|mode|turn]  where the ◧ rabbit button sits (mode: right of the prompt footer)
@@ -252,7 +252,8 @@ when last shown: its open or hidden state is kept across sessions.
     /rabbit wake default [off|each|all]  the same for the sessions started from now on (off at first)
 
 Without an argument each one moves to the next choice; every choice is kept across sessions,
-save `/rabbit wake`, which holds for this session only.
+save `/rabbit wake`, which holds for this session only. The ⚙ Settings tab sets them all with a
+click, the note link format (`notes.link`) included, the current choice of each highlighted.
 When one of the session's merge requests is merged, the pane tells the session. With `off`, the
 news rides along with your next message, unseen by you; with `each`, a message from the pane
 wakes the session as soon as it is idle so that it follows up on the merge by itself; with `all`,

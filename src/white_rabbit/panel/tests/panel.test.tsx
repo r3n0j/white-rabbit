@@ -421,7 +421,7 @@ test('the help tab and /rabbit help explain, list the shortcuts, commands and up
   const ui = await $.ui.mount({
     plugin: 'white-rabbit-panel', surface: 'terminal', component: 'Pane', requestId: 'white-rabbit', props: PANE_PROPS as never,
   })
-  expect((await ui.find({ key: 'tab-help' }))?.props.label).toBe(' ? Help ')
+  expect((await ui.find({ key: 'tab-help' }))?.props.label).toBe(' ⚙ Settings ')
   await ui.press({ key: 'tab-help' })
   expect(await ui.find({ type: 'Text', text: ' SHORTCUTS ' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: ' alt+5 ' })).toBeDefined()
@@ -580,4 +580,37 @@ test('/rabbit wake default sets what a new session starts with, apart from this 
   expect((await $.command.run({ command: 'rabbit', args: 'wake default' })).text).toMatch(/started from now on are told/)
   expect(kept.get('wake')).toBe('off')
   expect((await $.command.run({ command: 'rabbit', args: 'wake maybe' })).text).toMatch(/Unknown wake/)
+})
+
+test('the settings tab sets every white-rabbit setting, the current choice highlighted', async ($, on) => {
+  panes(on)
+  on('ui.toast', async () => ({ value: undefined }))
+  const calls: string[][] = []
+  on('process.run', async (_, e) => {
+    calls.push([...e.argv])
+    return { value: { exitCode: 0, stdout: e.argv[1] === 'view' ? JSON.stringify({ ...VIEW, notes_link: 'obsidian' }) : '', stderr: '' } }
+  })
+  await $.command.run({ command: 'rabbit-help', args: '' })
+  const mount = () => $.ui.mount({
+    plugin: 'white-rabbit-panel', surface: 'terminal', component: 'Pane', requestId: 'white-rabbit',
+    props: PANE_PROPS as never,
+  })
+  const pane = await mount()
+  expect(await pane.find({ type: 'Text', text: /⚙ Settings/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /SETTINGS/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: ' obsidian ' })).toBeDefined()
+  expect(await pane.find({ key: 'set-notes-link-file' })).toBeDefined()
+  await pane.press({ key: 'set-color-matrix' })
+  await pane.press({ key: 'set-wake-default-all' })
+  await pane.press({ key: 'set-display-off' })
+  await pane.press({ key: 'set-notes-link-none' })
+  await pane.unmount()
+  expect(kept.get('palette')).toBe('matrix')
+  expect(kept.get('wake')).toBe('all')
+  expect(calls).toContainEqual(['white-rabbit', 'config', 'set', 'display.summary', 'off'])
+  expect(calls).toContainEqual(['white-rabbit', 'config', 'set', 'notes.link', 'none'])
+  const after = await mount()
+  expect(await after.find({ type: 'Text', text: ' matrix ' })).toBeDefined()
+  expect(await after.find({ key: 'set-color-default' })).toBeDefined()
+  await after.unmount()
 })

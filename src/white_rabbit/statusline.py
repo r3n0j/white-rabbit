@@ -178,6 +178,7 @@ def session_view(data):
         "version": __version__,
         "output_total": _output_total(data.get("session_id")),
         "display": config.settings()["display"]["summary"],
+        "notes_link": config.settings()["notes"]["link"],
     }
 
 

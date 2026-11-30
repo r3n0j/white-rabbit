@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { Display, Git, Mr, Note, Palette, Placement, Tab, Usage, View, Wake } from '../types'
+import type { Display, Git, Mr, Note, NotesLink, Palette, Placement, Tab, Usage, View, Wake } from '../types'
 
 const PANE = 'white-rabbit'
 const TITLE = 'White rabbit'
@@ -10,7 +10,7 @@ const TABS: { id: Tab; glyph: string; label: string }[] = [
   { id: 'mr', glyph: '⇗', label: 'MR' },
   { id: 'notes', glyph: '▤', label: 'Notes' },
   { id: 'git', glyph: '⎇', label: 'Git' },
-  { id: 'help', glyph: '?', label: 'Help' },
+  { id: 'help', glyph: '⚙', label: 'Settings' },
 ]
 
 const HELP_ABOUT = [
@@ -105,6 +105,12 @@ const PLACEMENTS: Record<Placement, string> = {
   hint: 'at the end of the hint line under the prompt',
   mode: 'with the mode labels at the right of the prompt footer',
   turn: 'after the duration line closing each turn',
+}
+
+const NOTES_LINKS: Record<NotesLink, string> = {
+  obsidian: 'notes linked as obsidian:// URLs',
+  file: 'notes linked as file:// URLs',
+  none: 'notes not linked',
 }
 
 const DISPLAYS: Record<Display, string> = {
@@ -491,17 +497,27 @@ async function display($: EngineInterface, args: string) {
   }
   const current = (await read($, view))?.display ?? 'statusline'
   const wanted = (asked || following(DISPLAYS, current)) as Display
+  const refused = await configSet($, 'display.summary', wanted)
+  return refused ? `Display stays ${current}: ${refused}` : `${DISPLAYS[wanted]} (${wanted}).`
+}
+
+async function linkNotes($: EngineInterface, wanted: NotesLink) {
+  const current = (await read($, view))?.notes_link ?? 'file'
+  const refused = await configSet($, 'notes.link', wanted)
+  return refused ? `Note links stay ${current}: ${refused}` : `${NOTES_LINKS[wanted]} (${wanted}).`
+}
+
+async function configSet($: EngineInterface, key: string, value: string) {
   try {
-    const { exitCode, stdout } = await $.process.run(['white-rabbit', 'config', 'set', 'display.summary', wanted],
-      { timeoutMs: 5_000 })
+    const { exitCode, stdout } = await $.process.run(['white-rabbit', 'config', 'set', key, value], { timeoutMs: 5_000 })
     if (exitCode !== 0) {
-      return `Display stays ${current}: ${stdout.trim()}`
+      return stdout.trim()
     }
   } catch {
-    return `Display stays ${current}: white-rabbit could not be run.`
+    return 'white-rabbit could not be run.'
   }
   await refresh($)
-  return `${DISPLAYS[wanted]} (${wanted}).`
+  return null
 }
 
 function fitting(notes: Note[], budget: number) {
@@ -1102,8 +1118,34 @@ export const register: Register = on => {
         </Text>
       ))
     }
+    const settings: [string, string, string, string[], (choice: string) => Promise<string>][] = [
+      ['display', 'MR, notes, next', current?.display ?? 'statusline', Object.keys(DISPLAYS), choice => display($, choice)],
+      ['place', 'rabbit button', await read($, placement), Object.keys(PLACEMENTS), choice => place($, choice)],
+      ['color', 'palette', await read($, palette), Object.keys(PALETTES), choice => paint($, choice)],
+      ['wake', 'wake this session', await read($, wake), Object.keys(WAKES), choice => setWake($, choice)],
+      ['wake-default', 'wake new sessions', await wakeByDefault($), Object.keys(WAKES), choice => setWake($, `default ${choice}`)],
+      ['notes-link', 'note links', current?.notes_link ?? 'file', Object.keys(NOTES_LINKS), choice => linkNotes($, choice as NotesLink)],
+    ]
+    const settingPad = Math.max(...settings.map(([, label]) => label.length))
+    const settingRow = ([id, label, chosen, choices, set]: (typeof settings)[number]) => (
+      <Box key={`set-${id}`} flexDirection="row" flexWrap="wrap">
+        <Text color={colors.text}> {label.padEnd(settingPad)} </Text>
+        {choices.map(choice => choice === chosen
+          ? <Text key={`set-${id}-${choice}`} bold color={ink} backgroundColor={colors.accent}> {choice} </Text>
+          : (
+            <Box key={`set-${id}-${choice}-zone`}>
+              <Button key={`set-${id}-${choice}`} plain dimColor label={` ${choice} `}
+                onPress={async () => $.ui.toast(await set(choice))} {...hovered(colors)} />
+            </Box>
+          ))}
+      </Box>
+    )
     const helpTab = () => (
       <Box key="help" flexDirection="column" gap={1}>
+        <Box key="help-settings" flexDirection="column">
+          {heading('SETTINGS')}
+          {settings.map(settingRow)}
+        </Box>
         <Box key="help-about" flexDirection="column">
           {heading('ABOUT')}
           {HELP_ABOUT.map(line => <Text key={line} color={colors.text} wrap="wrap"> {line}</Text>)}
