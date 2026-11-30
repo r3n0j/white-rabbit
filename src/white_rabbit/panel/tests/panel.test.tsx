@@ -522,3 +522,30 @@ test('a merge is told to the session at the next message, or wakes it with /rabb
   expect(submitted[0].context ?? []).toEqual([])
   expect((await $.command.run({ command: 'rabbit', args: 'wake off' })).text).toMatch(/at your next message/)
 })
+
+test('the MR tab toggles waking the session on merge', async ($, on) => {
+  panes(on)
+  const toasts: string[] = []
+  on('ui.toast', async (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  on('process.run', async () => ({ value: { exitCode: 0, stdout: JSON.stringify({ ...VIEW, mrs: [] }), stderr: '' } }))
+  await $.command.run({ command: 'rabbit-mr', args: '' })
+  const mount = () => $.ui.mount({
+    plugin: 'white-rabbit-panel', surface: 'terminal', component: 'Pane', requestId: 'white-rabbit',
+    props: PANE_PROPS as never,
+  })
+  const pane = await mount()
+  expect(await pane.find({ text: /No merge request/ })).toBeDefined()
+  expect(await pane.find({ text: '○ wake the session on merge' })).toBeDefined()
+  await pane.press({ key: 'wake' })
+  await pane.unmount()
+  expect(kept.get('wake')).toBe(true)
+  expect(toasts.pop()).toMatch(/now wakes the session/)
+  const after = await mount()
+  expect(await after.find({ text: '◉ wake the session on merge' })).toBeDefined()
+  await after.press({ key: 'wake' })
+  await after.unmount()
+  expect(kept.get('wake')).toBe(false)
+})

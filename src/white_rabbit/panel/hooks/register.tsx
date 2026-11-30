@@ -793,6 +793,7 @@ export const register: Register = on => {
     const session = await read($, usage)
     const now = await $.clock.now()
     const past = current?.past ?? []
+    const waking = await read($, wake)
     const alarm = colors.alarm ?? 'red'
     const counts: Record<Tab, number> = {
       todo: todos.length,
@@ -968,13 +969,15 @@ export const register: Register = on => {
       ['mr-merged', 'MERGED', newestMergeFirst(mrs.filter(mr => mr.state === 'merged' && !mr.fresh))],
       ['mr-closed', 'CLOSED', mrs.filter(mr => mr.state !== 'opened' && mr.state !== 'merged')],
     ]
-    const mrTab = () => mrs.length === 0
-      ? empty('No merge request in this session.')
-      : (
-        <Box key="mr" flexDirection="column" gap={1}>
-          {mrGroups.map(([id, title, group]) => section(id, title, group.length, () => group.map(mrRow)))}
-        </Box>
-      )
+    const mrTab = () => (
+      <Box key="mr" flexDirection="column" gap={1}>
+        <Button key="wake" plain dimColor={!waking} label={`${waking ? '◉' : '○'} wake the session on merge`}
+          onPress={async () => $.ui.toast(await setWake($, waking ? 'off' : 'on'))} {...hovered(colors)} />
+        {mrs.length === 0
+          ? empty('No merge request in this session.')
+          : mrGroups.map(([id, title, group]) => section(id, title, group.length, () => group.map(mrRow)))}
+      </Box>
+    )
 
     const notesTab = () => {
       if (notes.length === 0) {

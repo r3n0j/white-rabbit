@@ -254,6 +254,7 @@ Without an argument each one moves to the next choice; every choice is kept acro
 When one of the session's merge requests is merged, the pane tells the session: the news rides
 along with your next message, unseen by you, or, with `/rabbit wake on`, a message from the
 pane wakes the session as soon as it is idle so that it follows up on the merge by itself.
+The `◉ wake the session on merge` toggle at the top of the MR tab does the same as `/rabbit wake`.
 The MR:, Notes: and Next: headers open the pane on their tab: buttons in the band, `rabbit://tab/<tab>`
 links in the statusline that kitty hands to `white-rabbit open` with `~/.config/kitty/open-actions.conf`:
 
