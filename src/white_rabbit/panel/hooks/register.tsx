@@ -70,6 +70,7 @@ const WAKES: Record<Wake, { badge: string; said: string }> = {
 const placement = atom({ plugin: 'white-rabbit-panel', key: 'placement' } as const, 'mode')
 const palette = atom({ plugin: 'white-rabbit-panel', key: 'palette' } as const, 'default')
 const tab = atom({ plugin: 'white-rabbit-panel', key: 'tab' } as const, 'todo')
+const lastTab = atom({ plugin: 'white-rabbit-panel', key: 'lastTab' } as const, 'todo')
 const folds = atom({ plugin: 'white-rabbit-panel', key: 'folds' } as const, {})
 const git = atom({ plugin: 'white-rabbit-panel', key: 'git' } as const, null)
 const usage = atom({ plugin: 'white-rabbit-panel', key: 'usage' } as const, null)
@@ -461,8 +462,15 @@ async function fold($: EngineInterface, id: string) {
 }
 
 async function showTab($: EngineInterface, wanted: Tab) {
+  if (wanted !== 'help') {
+    await update($, lastTab, () => wanted)
+  }
   await update($, tab, () => wanted)
   await $.store.set('tab', wanted)
+}
+
+async function toggleSettings($: EngineInterface) {
+  await showTab($, await read($, tab) === 'help' ? await read($, lastTab) : 'help')
 }
 
 async function openTab($: EngineInterface, wanted: Tab) {
@@ -963,26 +971,27 @@ export const register: Register = on => {
     )
 
     const awaiting = withNeb && !await read($, dismissed) && todos.some(todo => todo.next)
+    const keycap = (key: string, label: string, onPress: () => void, pressed = false) => (
+      <Box key={`${key}-zone`} paddingX={1} backgroundColor={pressed ? colors.accent : tipBackground}
+        hover={{ backgroundColor: pressed ? colors.accent : colors.rule ?? 'gray' }}>
+        <Button key={key} plain label={label} onPress={onPress} hover={{ bold: true }} />
+      </Box>
+    )
     const pilot = (
-      <Box key="pilot" flexDirection="row" flexWrap="wrap" columnGap={2}>
-        <Box key="next-zone">
-          <Button key="next" plain label="? Next" onPress={() => askWhatNext($)} {...hovered(colors)} />
+      <Box key="pilot" flexDirection="row" gap={1}>
+        <Box key="pilot-steer" flexDirection="row" flexWrap="wrap" columnGap={1} flexGrow={1} flexShrink={1}>
+          {keycap('next', '? Next', () => askWhatNext($))}
+          {keycap('go', '▶ Go', () => askGoOn($))}
+          {awaiting && keycap('done', '✓ Done', () => dismiss($))}
         </Box>
-        <Box key="go-zone">
-          <Button key="go" plain label="▶ Go" onPress={() => askGoOn($)} {...hovered(colors)} />
-        </Box>
-        {awaiting && (
-          <Box key="done-zone">
-            <Button key="done" plain label="✓ Done" onPress={() => dismiss($)} {...hovered(colors)} />
-          </Box>
-        )}
+        {keycap('settings', '⚙ Settings', () => toggleSettings($), shown === 'help')}
       </Box>
     )
 
     const tabs = (
       <Box key="tabs" flexDirection="row" flexWrap="wrap" columnGap={1}>
-        {TABS.map(({ id, glyph, label }) => {
-          const caption = id === 'help' ? `${glyph} ${label}` : `${glyph} ${label} ${counts[id]}`
+        {TABS.filter(({ id }) => id !== 'help').map(({ id, glyph, label }) => {
+          const caption = `${glyph} ${label} ${counts[id]}`
           return id === shown
             ? <Text key={`tab-${id}`} bold color={ink} backgroundColor={colors.accent}> {caption} </Text>
             : (
@@ -1221,9 +1230,10 @@ export const register: Register = on => {
           {gitLine}
           {contextLine}
           {pilot}
+          <Text key="pilot-gap"> </Text>
           <Text key="separator" {...rule} wrap="truncate-end">{'─'.repeat(Math.max(0, width))}</Text>
         </Box>
-        {tabs}
+        {shown !== 'help' && tabs}
         {tabBody()}
       </Box>
     )

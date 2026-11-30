@@ -425,13 +425,18 @@ test('the help tab and /rabbit help explain, list the shortcuts, commands and up
   const ui = await $.ui.mount({
     plugin: 'white-rabbit-panel', surface: 'terminal', component: 'Pane', requestId: 'white-rabbit', props: PANE_PROPS as never,
   })
-  expect((await ui.find({ key: 'tab-help' }))?.props.label).toBe(' ⚙ Settings ')
-  await ui.press({ key: 'tab-help' })
+  expect(await ui.find({ key: 'tab-help' })).toBeUndefined()
+  await ui.press({ key: 'tab-mr' })
+  await ui.press({ key: 'settings' })
   expect(await ui.find({ type: 'Text', text: ' SHORTCUTS ' })).toBeDefined()
+  expect(await ui.find({ key: 'tab-mr' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: ' alt+5 ' })).toBeDefined()
   expect((await ui.find({ key: 'help-upgrade' }))?.props.label).toBe('⬆ install v0.8.0')
   expect(await ui.find({ type: 'Text', text: '0.7.0, 0.8.0 available' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: ' installed ' })).toBeDefined()
+  await ui.press({ key: 'settings' })
+  expect(await ui.find({ type: 'Text', text: ' SHORTCUTS ' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /⇗ MR/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -600,7 +605,7 @@ test('the settings tab sets every white-rabbit setting, the current choice highl
     props: PANE_PROPS as never,
   })
   const pane = await mount()
-  expect(await pane.find({ type: 'Text', text: /⚙ Settings/ })).toBeDefined()
+  expect(await pane.find({ key: 'settings' })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /SETTINGS/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: ' obsidian ' })).toBeDefined()
   expect(await pane.find({ key: 'set-notes-link-file' })).toBeDefined()

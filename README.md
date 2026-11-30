@@ -231,7 +231,8 @@ prompt, a pane in neb's style: the context window (with a compact button), the g
 a pilot row above the rule that closes this header (`? Next` asks the session what comes next without acting, `▶ Go` has it go on to the
 next step, and, with matrix installed while the to-do waits on you, `✓ Done` runs
 `matrix dismiss` so that neb shows the session done rather than awaiting until its next turn,
-the to-do left as it is), then To-do, MR, Notes and Git tabs (the open one is kept) whose sections fold on a click on
+the to-do left as it is; at the far right, `⚙ Settings`, lit while pressed, puts the settings in
+place of the tabs, the tab bar included, until pressed again), then To-do, MR, Notes and Git tabs (the open one is kept) whose sections fold on a click on
 their header (MR: open, merged this turn, merged earlier and closed, the last two folded at first), and a toast when a merge request is
 merged. Turn it on with:
 
@@ -246,7 +247,7 @@ running one picks it up once resumed. The pane opens with the session, unless it
 when last shown: its open or hidden state is kept across sessions.
 
     /rabbit                              show or hide the pane
-    /rabbit help                         about, update, shortcuts and commands (also the ⚙ Settings tab)
+    /rabbit help                         about, update, shortcuts and commands (also the ⚙ Settings button)
     /rabbit-todo … /rabbit-help          open a tab, or hide the pane when that tab shows (alt+1 … alt+5)
     /rabbit display [statusline|band|off]  where the MR, Notes and Next lines show
     /rabbit place [band|hint|mode|turn]  where the ◧ rabbit button sits (mode: right of the prompt footer)
@@ -255,7 +256,7 @@ when last shown: its open or hidden state is kept across sessions.
     /rabbit wake default [off|each|all]  the same for the sessions started from now on (off at first)
 
 Without an argument each one moves to the next choice; every choice is kept across sessions,
-save `/rabbit wake`, which holds for this session only. The ⚙ Settings tab sets them all with a
+save `/rabbit wake`, which holds for this session only. The ⚙ Settings button sets them all with a
 click, the note link format (`notes.link`) included, the current choice of each highlighted.
 When one of the session's merge requests is merged, the pane tells the session. With `off`, the
 news rides along with your next message, unseen by you; with `each`, a message from the pane
