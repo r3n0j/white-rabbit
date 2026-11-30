@@ -618,3 +618,72 @@ test('the settings tab sets every white-rabbit setting, the current choice highl
   expect(await after.find({ key: 'set-color-default' })).toBeDefined()
   await after.unmount()
 })
+
+test('the pilot row above the tabs asks what comes next, goes on, and sets an awaiting session to done in neb', async ($, on) => {
+  panes(on)
+  on('ui.toast', async () => ({ value: undefined }))
+  on('command.register', async () => ({ value: undefined }))
+  on('clock.every', async () => ({ value: undefined }))
+  on('session.start', async (_, e) => ({ cwd: e.cwd }))
+  const calls: string[][] = []
+  on('process.run', async (_, e) => {
+    calls.push([...e.argv])
+    return { value: { exitCode: 0, stdout: e.argv[1] === 'view' ? JSON.stringify(VIEW) : '', stderr: '' } }
+  })
+  const asked: string[] = []
+  on('prompt.submit', async (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  await $.session.start({ source: 'startup', cwd: '/tmp' } as never)
+  const mount = () => $.ui.mount({
+    plugin: 'white-rabbit-panel', surface: 'terminal', component: 'Pane', requestId: 'white-rabbit', props: PANE_PROPS as never,
+  })
+  const ui = await mount()
+  await ui.press({ key: 'next' })
+  await ui.press({ key: 'go' })
+  expect(asked).toEqual([
+    `${MANUAL} Quelle est la suite ? Propose la prochaine étape du travail en cours, sans agir.`,
+    `${MANUAL} Passe à l'étape suivante du travail en cours.`,
+  ])
+  expect(calls.some(argv => argv[1] === 'dismiss')).toBe(false)
+
+  await ui.press({ key: 'done' })
+  expect(calls).toContainEqual(['matrix', 'dismiss', 'sid'])
+  await ui.unmount()
+  const after = await mount()
+  expect(await after.find({ key: 'done' })).toBeUndefined()
+  await after.unmount()
+
+  await $.prompt.submit({ text: 'reprenons' })
+  const again = await mount()
+  expect(await again.find({ key: 'done' })).toBeDefined()
+  await again.unmount()
+})
+
+test('the done button only shows when matrix is installed and the to-do waits on the person', async ($, on) => {
+  panes(on)
+  on('command.register', async () => ({ value: undefined }))
+  on('clock.every', async () => ({ value: undefined }))
+  on('session.start', async (_, e) => ({ cwd: e.cwd }))
+  let todos = VIEW.todos
+  let matrix = 1
+  on('process.run', async (_, e) => ({
+    value: { exitCode: e.argv[0] === 'which' ? matrix : 0, stdout: e.argv[1] === 'view' ? JSON.stringify({ ...VIEW, todos }) : '', stderr: '' },
+  }))
+  const mount = () => $.ui.mount({
+    plugin: 'white-rabbit-panel', surface: 'terminal', component: 'Pane', requestId: 'white-rabbit', props: PANE_PROPS as never,
+  })
+  await $.session.start({ source: 'startup', cwd: '/tmp' } as never)
+  const without = await mount()
+  expect(await without.find({ key: 'next' })).toBeDefined()
+  expect(await without.find({ key: 'done' })).toBeUndefined()
+  await without.unmount()
+
+  matrix = 0
+  todos = [{ text: 'Plus tard', next: false }]
+  await $.session.start({ source: 'startup', cwd: '/tmp' } as never)
+  const idle = await mount()
+  expect(await idle.find({ key: 'done' })).toBeUndefined()
+  await idle.unmount()
+})

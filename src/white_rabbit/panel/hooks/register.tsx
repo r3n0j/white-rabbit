@@ -89,6 +89,7 @@ const SECTION_GLYPHS: Record<string, string> = {
   'git-modified': '✎',
 }
 const neb = atom({ plugin: 'white-rabbit-panel', key: 'neb' } as const, false)
+const dismissed = atom({ plugin: 'white-rabbit-panel', key: 'dismissed' } as const, false)
 
 type Colors = { background?: string; accent: string; hover?: string; rule?: string; alarm?: string; tip?: string; text?: string; muted?: string; merged: string; opened: string }
 
@@ -230,6 +231,28 @@ function askPush($: EngineInterface, repo: Git) {
 function askPull($: EngineInterface, repo: Git) {
   return ask($, `La branche ${repo.branch} a ${plural(repo.behind, 'commit')} de retard sur ${repo.upstream ?? 'sa branche distante'} : `
     + 'mets-la à jour avec git pull --rebase.', 'Asked the session to pull')
+}
+
+function askWhatNext($: EngineInterface) {
+  return ask($, 'Quelle est la suite ? Propose la prochaine étape du travail en cours, sans agir.', 'Asked the session what comes next')
+}
+
+function askGoOn($: EngineInterface) {
+  return ask($, 'Passe à l\'étape suivante du travail en cours.', 'Asked the session to go on')
+}
+
+async function dismiss($: EngineInterface) {
+  try {
+    const { exitCode } = await $.process.run(['matrix', 'dismiss', await $.session.id()], { timeoutMs: 10_000 })
+    if (exitCode !== 0) {
+      $.ui.toast('neb could not set the session to done')
+      return
+    }
+    await update($, dismissed, () => true)
+    $.ui.toast('Session set to done in neb until its next turn')
+  } catch {
+    $.ui.toast('neb could not set the session to done')
+  }
 }
 
 async function upgrade($: EngineInterface, tag: string | null) {
@@ -661,6 +684,7 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    await update($, dismissed, () => false)
     const merged = await untold($, await read($, view))
     return next(merged.length > 0 ? { ...e, context: [...(e.context ?? []), `${AUTO} ${mergedNotice(merged)}`] } : e)
   })
@@ -838,6 +862,7 @@ export const register: Register = on => {
     const session = await read($, usage)
     const now = await $.clock.now()
     const past = current?.past ?? []
+    const withNeb = await read($, neb)
     const waking = await read($, wake)
     const alarm = colors.alarm ?? 'red'
     const counts: Record<Tab, number> = {
@@ -934,6 +959,23 @@ export const register: Register = on => {
         {session.tokens !== null && tooltip('context-tip',
           `${Math.round(session.tokens / 1000)}k / ${Math.round(session.window / 1000)}k tokens`, { top: 1, left: 0 })}
         {tooltip('compact-tip', 'Compact the conversation', { top: 1, right: 0 })}
+      </Box>
+    )
+
+    const awaiting = withNeb && !await read($, dismissed) && todos.some(todo => todo.next)
+    const pilot = (
+      <Box key="pilot" flexDirection="row" flexWrap="wrap" columnGap={2}>
+        <Box key="next-zone">
+          <Button key="next" plain label="? Next" onPress={() => askWhatNext($)} {...hovered(colors)} />
+        </Box>
+        <Box key="go-zone">
+          <Button key="go" plain label="▶ Go" onPress={() => askGoOn($)} {...hovered(colors)} />
+        </Box>
+        {awaiting && (
+          <Box key="done-zone">
+            <Button key="done" plain label="✓ Done" onPress={() => dismiss($)} {...hovered(colors)} />
+          </Box>
+        )}
       </Box>
     )
 
@@ -1178,6 +1220,7 @@ export const register: Register = on => {
           {sessionLine}
           {gitLine}
           {contextLine}
+          {pilot}
           <Text key="separator" {...rule} wrap="truncate-end">{'─'.repeat(Math.max(0, width))}</Text>
         </Box>
         {tabs}

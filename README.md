@@ -228,7 +228,10 @@ and the statusline have not changed since 0.5.0, so `white-rabbit setup` needs n
 
 `src/white_rabbit/panel/` is a Claude Code mod, installed with the package, that draws the session from `white-rabbit view`: a band above the
 prompt, a pane in neb's style: the context window (with a compact button), the git state of the session's folder,
-then To-do, MR, Notes and Git tabs (the open one is kept) whose sections fold on a click on
+a pilot row above the rule that closes this header (`? Next` asks the session what comes next without acting, `▶ Go` has it go on to the
+next step, and, with matrix installed while the to-do waits on you, `✓ Done` runs
+`matrix dismiss` so that neb shows the session done rather than awaiting until its next turn,
+the to-do left as it is), then To-do, MR, Notes and Git tabs (the open one is kept) whose sections fold on a click on
 their header (MR: open, merged this turn, merged earlier and closed, the last two folded at first), and a toast when a merge request is
 merged. Turn it on with:
 
