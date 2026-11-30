@@ -483,3 +483,42 @@ test('a session opens the pane at start unless it was hidden last time', async (
   await $.command.run({ command: 'rabbit-mr', args: '' })
   expect(kept.get('open')).toBe(true)
 })
+
+test('a merge is told to the session at the next message, or wakes it with /rabbit wake', async ($, on) => {
+  panes(on)
+  on('ui.toast', async () => ({ value: undefined }))
+  on('turn.complete', async (_, e) => ({ text: e.answer }))
+  let current = { ...VIEW, mrs: [{ ...VIEW.mrs[0], fresh: false }, VIEW.mrs[1]] }
+  on('process.run', async () => ({ value: { exitCode: 0, stdout: JSON.stringify(current), stderr: '' } }))
+  const submitted: { text: string; context?: readonly string[] }[] = []
+  on('prompt.submit', async (_, e) => {
+    submitted.push({ text: e.text, context: e.context })
+    return { text: e.text }
+  })
+  const ops3 = 'ops!3 (https://gitlab.com/g/ops/-/merge_requests/3)'
+  await $.command.run({ command: 'rabbit', args: '' })
+  await $.prompt.submit({ text: 'rien de neuf' })
+  expect(submitted.pop()?.context ?? []).toEqual([])
+
+  current = { ...current, mrs: [current.mrs[0], { ...VIEW.mrs[1], state: 'merged', fresh: true }] }
+  await $.command.run({ command: 'rabbit', args: '' })
+  await $.command.run({ command: 'rabbit', args: '' })
+  expect(submitted).toEqual([])
+  await $.prompt.submit({ text: 'et alors ?' })
+  expect(submitted.pop()?.context).toEqual([`white-rabbit : la MR ${ops3} a été mergée depuis ta dernière réponse.`])
+  await $.prompt.submit({ text: 'encore ?' })
+  expect(submitted.pop()?.context ?? []).toEqual([])
+
+  expect((await $.command.run({ command: 'rabbit', args: 'wake' })).text).toMatch(/now wakes the session/)
+  expect(kept.get('wake')).toBe(true)
+  current = { ...current, mrs: [...current.mrs, { label: 'dm-api!4', url: 'u4', state: 'merged', title: null, fresh: true }] }
+  await $.command.run({ command: 'rabbit', args: '' })
+  expect(submitted).toEqual([])
+  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', category: null, explanation: null } as never)
+  expect(submitted.map(s => s.text)).toEqual([
+    'white-rabbit : la MR dm-api!4 (u4) a été mergée depuis ta dernière réponse. '
+      + 'Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).',
+  ])
+  expect(submitted[0].context ?? []).toEqual([])
+  expect((await $.command.run({ command: 'rabbit', args: 'wake off' })).text).toMatch(/at your next message/)
+})

@@ -30,6 +30,7 @@ const HELP_COMMANDS: [string, string][] = [
   ['/rabbit display [statusline|band|off]', 'where MR, Notes and Next show'],
   ['/rabbit place [band|hint|mode|turn]', 'where the ◧ rabbit button sits'],
   ['/rabbit color [default|matrix|night|forest|ember]', 'the palette of this pane'],
+  ['/rabbit wake [on|off]', 'a merge wakes the session (off: told at your next message)'],
   ['white-rabbit update', 'install the latest release, then run setup again'],
   ['white-rabbit setup --panel', 'hooks, statusline, this pane and its alt shortcuts'],
   ['white-rabbit config set display.summary <where>', 'same as /rabbit display'],
@@ -58,6 +59,8 @@ const REQUEST_MS = 1_000
 
 const view = atom({ plugin: 'white-rabbit-panel', key: 'view' } as const, null)
 const announced = atom({ plugin: 'white-rabbit-panel', key: 'announced' } as const, [])
+const told = atom({ plugin: 'white-rabbit-panel', key: 'told' } as const, null)
+const wake = atom({ plugin: 'white-rabbit-panel', key: 'wake' } as const, false)
 const placement = atom({ plugin: 'white-rabbit-panel', key: 'placement' } as const, 'mode')
 const palette = atom({ plugin: 'white-rabbit-panel', key: 'palette' } as const, 'default')
 const tab = atom({ plugin: 'white-rabbit-panel', key: 'tab' } as const, 'todo')
@@ -261,6 +264,53 @@ async function refresh($: EngineInterface) {
     $.ui.toast(`🐇 ${mr.label} merged`)
   }
   await update($, announced, () => fresh)
+  if (await read($, told) === null) {
+    await update($, told, () => next.mrs.filter(mr => mr.state === 'merged' && !mr.fresh).map(mr => mr.url))
+  }
+}
+
+async function refreshAndWake($: EngineInterface) {
+  await refresh($)
+  if (!(await read($, wake))) {
+    return
+  }
+  const merged = await untold($, await read($, view))
+  if (merged.length > 0) {
+    await ask($, `${mergedNotice(merged)} Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).`,
+      `Woke the session on ${merged.map(mr => mr.label).join(', ')} merged`)
+  }
+}
+
+async function untold($: EngineInterface, current: View | null) {
+  let merged: Mr[] = []
+  await update($, told, before => {
+    if (current === null || before === null) {
+      return before
+    }
+    merged = current.mrs.filter(mr => mr.state === 'merged' && !before.includes(mr.url))
+    return merged.length > 0 ? [...before, ...merged.map(mr => mr.url)] : before
+  })
+  return merged
+}
+
+function mergedNotice(merged: Mr[]) {
+  const listed = merged.map(mr => `${mr.label} (${mr.url})`).join(', ')
+  return merged.length > 1
+    ? `white-rabbit : les MR ${listed} ont été mergées depuis ta dernière réponse.`
+    : `white-rabbit : la MR ${listed} a été mergée depuis ta dernière réponse.`
+}
+
+async function setWake($: EngineInterface, args: string) {
+  const asked = args.trim()
+  if (asked && asked !== 'on' && asked !== 'off') {
+    return `Unknown wake "${asked}": /rabbit wake [on|off], none to toggle.`
+  }
+  const wanted = asked ? asked === 'on' : !(await read($, wake))
+  await update($, wake, () => wanted)
+  await $.store.set('wake', wanted)
+  return wanted
+    ? 'A merge of one of its merge requests now wakes the session.'
+    : 'A merge of one of its merge requests is now told to the session at your next message.'
 }
 
 async function toggle($: EngineInterface) {
@@ -333,6 +383,9 @@ async function restore($: EngineInterface) {
   const savedFolds = await $.store.get('folds')
   if (savedFolds !== null && typeof savedFolds === 'object' && !Array.isArray(savedFolds)) {
     await update($, folds, () => savedFolds as Record<string, boolean>)
+  }
+  if (await $.store.get('wake') === true) {
+    await update($, wake, () => true)
   }
   const savedTab = await $.store.get('tab')
   if (TABS.some(known => known.id === savedTab)) {
@@ -539,11 +592,11 @@ export const register: Register = on => {
     const started = await next(e)
     await restore($)
     await detectNeb($)
-    await $.command.register({ name: 'rabbit', description: 'Show or hide the white-rabbit pane; /rabbit place cycles its button, /rabbit color its palette, /rabbit display where MR, notes and next show; /rabbit help' })
+    await $.command.register({ name: 'rabbit', description: 'Show or hide the white-rabbit pane; /rabbit place cycles its button, /rabbit color its palette, /rabbit display where MR, notes and next show, /rabbit wake whether a merge wakes the session; /rabbit help' })
     for (const { id, label } of TABS) {
       await $.command.register({ name: `rabbit-${id}`, description: `Open the white-rabbit pane on its ${label} tab, or hide it` })
     }
-    $.clock.every(REFRESH_MS, () => void refresh($))
+    $.clock.every(REFRESH_MS, () => void refreshAndWake($))
     if (await wasOpen($)) {
       await show($)
     } else {
@@ -562,9 +615,14 @@ export const register: Register = on => {
     return closed
   })
 
+  on('prompt.submit', async ($, e, next) => {
+    const merged = await untold($, await read($, view))
+    return next(merged.length > 0 ? { ...e, context: [...(e.context ?? []), mergedNotice(merged)] } : e)
+  })
+
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    await refresh($)
+    await refreshAndWake($)
     return done
   })
 
@@ -596,6 +654,9 @@ export const register: Register = on => {
     }
     if (verb === 'color') {
       return { text: await paint($, rest.join(' ')) }
+    }
+    if (verb === 'wake') {
+      return { text: await setWake($, rest.join(' ')) }
     }
     await toggle($)
     return {}

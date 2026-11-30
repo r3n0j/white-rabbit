@@ -53,6 +53,8 @@ declare module 'claude-code' {
     'white-rabbit-panel': {
       view: View | null
       announced: string[]
+      told: string[] | null
+      wake: boolean
       placement: Placement
       palette: Palette
       neb: boolean
