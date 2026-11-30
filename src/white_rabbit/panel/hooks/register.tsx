@@ -225,7 +225,7 @@ async function upgrade($: EngineInterface, tag: string | null) {
 async function shortcut($: EngineInterface, wanted: Tab) {
   const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
   if (isOpen && await read($, tab) === wanted) {
-    await $.ui.close({ id: PANE })
+    await hide($)
     return
   }
   await openTab($, wanted)
@@ -265,11 +265,25 @@ async function refresh($: EngineInterface) {
 
 async function toggle($: EngineInterface) {
   if ((await $.ui.panes()).some(pane => pane.id === PANE)) {
-    await $.ui.close({ id: PANE })
+    await hide($)
     return
   }
+  await show($)
+}
+
+async function show($: EngineInterface) {
   await refresh($)
   await $.ui.open({ id: PANE, title: TITLE })
+  await $.store.set('open', true)
+}
+
+async function hide($: EngineInterface) {
+  await $.ui.close({ id: PANE })
+  await $.store.set('open', false)
+}
+
+async function wasOpen($: EngineInterface) {
+  return await $.store.get('open') !== false
 }
 
 function isEmpty(current: View | null) {
@@ -343,8 +357,7 @@ async function showTab($: EngineInterface, wanted: Tab) {
 async function openTab($: EngineInterface, wanted: Tab) {
   await showTab($, wanted)
   if (!(await $.ui.panes()).some(pane => pane.id === PANE)) {
-    await refresh($)
-    await $.ui.open({ id: PANE, title: TITLE })
+    await show($)
   }
 }
 
@@ -531,10 +544,22 @@ export const register: Register = on => {
       await $.command.register({ name: `rabbit-${id}`, description: `Open the white-rabbit pane on its ${label} tab, or hide it` })
     }
     $.clock.every(REFRESH_MS, () => void refresh($))
-    await refresh($)
+    if (await wasOpen($)) {
+      await show($)
+    } else {
+      await refresh($)
+    }
     handled = await requestedAt($, (await read($, view))?.open_request).catch(() => 0)
     $.clock.every(REQUEST_MS, () => void followRequests($))
     return started
+  })
+
+  on('ui.close', async ($, e, next) => {
+    const closed = await next(e)
+    if (e.id === PANE && e.origin.kind === 'person') {
+      await $.store.set('open', false)
+    }
+    return closed
   })
 
   on('turn.complete', async ($, e, next) => {

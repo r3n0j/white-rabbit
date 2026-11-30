@@ -465,3 +465,21 @@ test('the toggle and tab commands say nothing and their prompt row is hidden', a
     await shown.unmount()
   }
 })
+
+test('a session opens the pane at start unless it was hidden last time', async ($, on) => {
+  const open = panes(on)
+  on('process.run', async () => ({ value: { exitCode: 0, stdout: JSON.stringify(VIEW), stderr: '' } }))
+  on('command.register', async () => ({ value: undefined }))
+  on('clock.every', async () => ({ value: undefined }))
+  on('session.start', async (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ source: 'startup', cwd: '/tmp' } as never)
+  expect([...open]).toEqual(['white-rabbit'])
+
+  await $.command.run({ command: 'rabbit', args: '' })
+  expect(kept.get('open')).toBe(false)
+  await $.session.start({ source: 'startup', cwd: '/tmp' } as never)
+  expect([...open]).toEqual([])
+
+  await $.command.run({ command: 'rabbit-mr', args: '' })
+  expect(kept.get('open')).toBe(true)
+})

@@ -239,7 +239,8 @@ It links `~/.claude/white-rabbit-panel` to the installed panel and adds that lin
 and binds `alt+r` (show or hide the pane) and `alt+1` … `alt+5` (To-do, MR, Notes, Git and Help
 tabs) in `~/.claude/keybindings.json`, leaving any key already bound alone;
 `white-rabbit update` keeps the link on the new version. A session loads it when it starts; a
-running one picks it up once resumed.
+running one picks it up once resumed. The pane opens with the session, unless it was hidden
+when last shown: its open or hidden state is kept across sessions.
 
     /rabbit                              show or hide the pane
     /rabbit help                         about, update, shortcuts and commands (also the ? Help tab)
