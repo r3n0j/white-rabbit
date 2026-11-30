@@ -5,7 +5,7 @@ current session left behind:
 
 - **MR:** how many of the merge requests the session opened are merged (`✓ N merged`) and
   still to merge (`● N to merge`), the ones merged since Claude's last answer struck through
-  after the merged count, then the ones not merged yet, with their state;
+  after the merged count, then the ones neither merged nor closed, with their state;
 - **Next:** the actions the session expects from you, the next one first;
 - **Notes:** the note files the session created, most recent first and as many as fit in about
   90 characters (`+N` for the others), then how many existing notes it modified (`✎ N modified`;
@@ -42,7 +42,7 @@ Merge request states are refreshed by the Stop hook for its own session, and by 
 `white-rabbit refresh-all` the statusline starts at most once a minute: it refreshes the stale
 merge requests of every session active in the last 24 hours, unplugged ones included. A to-do
 item that cites merge requests (`repo !iid`, `!iid` or the URL) is linked to them when written,
-and hidden once they are all merged.
+and hidden once they are all merged or closed.
 
 Then open a **new** Claude Code session (the instructions are given at session start): the
 statusline shows the merge requests and the Next line, and answers end with the recap block.

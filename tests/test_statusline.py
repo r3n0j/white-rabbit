@@ -24,7 +24,7 @@ class StatuslineTest(RegistryCase):
         data = reg.load(SID)
         data["mrs"][1]["state"] = "closed"
         self.assertEqual(self.plain(statusline.statusline_lines(data)), [
-            "MR: ● 1 to merge : atlas-api!189 · ops!77 (closed)",
+            "MR: ● 1 to merge : atlas-api!189",
             "Notes: claude-session-registry-design · ✎ 1 modified",
         ])
         self.assertEqual(statusline.statusline_lines(reg.load("inconnue")), [])
@@ -109,14 +109,14 @@ class StatuslineTest(RegistryCase):
         reg.add_mr(SID, MR2)
         reg.set_todo_items(SID, ["[next] Valider", "Relire"])
         data = reg.load(SID)
-        data["mrs"][0]["state"] = "closed"
+        data["mrs"][0]["state"] = "locked"
         with mock.patch.dict(os.environ, clear=False):
             os.environ.pop("NO_COLOR", None)
             mr_line, todo_line = statusline.statusline_lines(data)
         self.assertTrue(mr_line.startswith(
             "\033]8;;rabbit://tab/mr?session=%s\033\\\033[1;38;5;51mMR:\033[0m\033]8;;\033\\ " % SID))
         self.assertIn("\033[38;5;33mops!77\033[0m", mr_line)
-        self.assertIn("\033[2m(closed)\033[0m", mr_line)
+        self.assertIn("\033[2m(locked)\033[0m", mr_line)
         self.assertTrue(todo_line.startswith(
             "\033]8;;rabbit://tab/todo?session=%s\033\\\033[1;38;5;51mNext:\033[0m\033]8;;\033\\ " % SID))
         self.assertIn("\033[1;97m▸ Valider\033[0m", todo_line)
@@ -129,7 +129,7 @@ class StatuslineTest(RegistryCase):
                         {"project": "g/dm-api", "iid": 4, "url": "u4", "state": "closed"}],
                 "merged_seen": ["u1", "u2"], "notes": []}
         self.assertEqual(self.plain(statusline.statusline_lines(data)),
-                         ["MR: ✓ 2 merged · ● 1 to merge : ops!3 · dm-api!4 (closed)"])
+                         ["MR: ✓ 2 merged · ● 1 to merge : ops!3"])
 
     def test_statusline_lines_keep_the_mr_line_once_all_are_merged(self):
         data = {"mrs": [{"project": "g/atlas-api", "iid": 1, "url": "u1", "state": "merged"}],
@@ -148,9 +148,9 @@ class StatuslineTest(RegistryCase):
             (line,) = statusline.statusline_lines(data)
         self.assertIn("\033]8;;u45\033\\\033[9;38;5;42matlas-api!45\033[0m", line)
 
-    def test_statusline_lines_only_closed_mrs_have_no_counter(self):
+    def test_statusline_lines_have_no_mr_line_when_all_mrs_are_closed(self):
         data = {"mrs": [{"project": "g/ops", "iid": 3, "url": "u3", "state": "closed"}], "notes": []}
-        self.assertEqual(self.plain(statusline.statusline_lines(data)), ["MR: ops!3 (closed)"])
+        self.assertEqual(self.plain(statusline.statusline_lines(data)), [])
 
     def test_statusline_lines_counter_dots_are_coloured(self):
         data = {"mrs": [{"project": "g/atlas-api", "iid": 1, "url": "u1", "state": "merged"},

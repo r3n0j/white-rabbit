@@ -19,6 +19,7 @@ REFRESH_TTL = 120
 PAST_TODOS = 20
 GLAB_TIMEOUT = 5
 PURGE_AGE_DAYS = 30
+DONE_STATES = ("merged", "closed")
 SAFE_SID = re.compile(r"^[\w-]+$")
 TODO_NEXT = re.compile(r"^\[next\]\s*", re.IGNORECASE)
 TODO_THEN = re.compile(r"^\[then\]\s*", re.IGNORECASE)
@@ -326,18 +327,18 @@ def set_todo_items(sid, labels, cwd=None):
 
 
 def _closed(item, data):
-    """Vrai si toutes les MR reliées à l'action sont mergées ; l'état de la MR du registre de la
-    session prime sur l'instantané de l'action."""
+    """Vrai si toutes les MR reliées à l'action sont mergées ou closed ; l'état de la MR du
+    registre de la session prime sur l'instantané de l'action."""
     linked = item.get("mrs")
     if not isinstance(linked, list) or not linked:
         return False
     states = {mr.get("url"): mr.get("state") for mr in data.get("mrs", [])}
-    return all(states.get(mr.get("url"), mr.get("state")) == "merged" for mr in linked if isinstance(mr, dict))
+    return all(states.get(mr.get("url"), mr.get("state")) in DONE_STATES for mr in linked if isinstance(mr, dict))
 
 
 def visible_todos(data):
-    """Items de la ToDo qui ont un texte, sauf ceux dont toutes les MR reliées sont mergées
-    (registre ancien ou abîmé : liste vide)."""
+    """Items de la ToDo qui ont un texte, sauf ceux dont toutes les MR reliées sont mergées ou
+    closed (registre ancien ou abîmé : liste vide)."""
     todos = data.get("todos")
     if not isinstance(todos, list):
         return []
@@ -356,8 +357,8 @@ def then_item(data):
 
 
 def visible_mrs(data):
-    """MR à afficher : toutes sauf les mergées."""
-    return [mr for mr in data.get("mrs", []) if mr.get("state") != "merged"]
+    """MR à afficher : toutes sauf les mergées et les closed."""
+    return [mr for mr in data.get("mrs", []) if mr.get("state") not in DONE_STATES]
 
 
 def mr_counts(data):

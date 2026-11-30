@@ -88,13 +88,13 @@ class LibraryTest(RegistryCase):
             "B.%20Areas%2FClaude%20Code%2FD%C3%A9cision%20r%C3%A9seau",
         )
 
-    def test_merged_mrs_are_hidden(self):
+    def test_merged_and_closed_mrs_are_hidden(self):
         reg.add_mr(SID, MR1)
         reg.add_mr(SID, MR2)
         data = reg.load(SID)
         data["mrs"][0]["state"] = "merged"
         self.assertEqual([mr["iid"] for mr in reg.visible_mrs(data)], [77])
-        data["mrs"][1]["state"] = "merged"
+        data["mrs"][1]["state"] = "closed"
         self.assertEqual(reg.visible_mrs(data), [])
 
     def test_mr_counts_split_merged_and_to_merge(self):
@@ -403,6 +403,16 @@ class TodoLinkTest(RegistryCase):
         reg.set_todo_items(SID, ["[next] Sync ArgoCD dm-api", "Merger dm-api !141 et client-manager !12"])
         data = reg.load(SID)
         data["mrs"][0]["state"] = "merged"
+        self.assertEqual(len(reg.visible_todos(data)), 2)
+        data["todos"][1]["mrs"][1]["state"] = "merged"
+        self.assertEqual([t["text"] for t in reg.visible_todos(data)], ["Sync ArgoCD dm-api"])
+
+    def test_an_item_whose_merge_requests_are_merged_or_closed_is_hidden(self):
+        reg.add_mr(SID, DM141)
+        reg.add_mr(OTHER, CM12)
+        reg.set_todo_items(SID, ["[next] Sync ArgoCD dm-api", "Merger dm-api !141 et client-manager !12"])
+        data = reg.load(SID)
+        data["mrs"][0]["state"] = "closed"
         self.assertEqual(len(reg.visible_todos(data)), 2)
         data["todos"][1]["mrs"][1]["state"] = "merged"
         self.assertEqual([t["text"] for t in reg.visible_todos(data)], ["Sync ArgoCD dm-api"])

@@ -7,7 +7,7 @@ import re
 
 from white_rabbit import __version__, config, registry, transcript, update
 
-STATE_WORDS = {"closed": "closed", "locked": "locked"}
+STATE_WORDS = {"locked": "locked"}
 STATUSLINE_TITLE_WIDTH = 32
 STATUSLINE_NOTES_WIDTH = 90
 NOTE_SEPARATOR = " · "
@@ -90,8 +90,8 @@ def _mr_item(mr, style):
 def _mr_line(data):
     """Ligne `MR:` : compteurs `✓ N merged · ● N to merge` (un compteur à zéro est omis), le
     premier suivi des MR mergées depuis la dernière réponse (barrées), puis après `:` les MR
-    non mergées (liens OSC 8 `repo!iid`, état écrit s'il n'est pas « opened ») ; None sans
-    aucune MR."""
+    ni mergées ni closed (liens OSC 8 `repo!iid`, état écrit s'il n'est pas « opened ») ; None
+    sans MR à afficher."""
     merged, to_merge = registry.mr_counts(data)
     counters = []
     if merged:
@@ -114,7 +114,7 @@ def _mr_line(data):
 
 def statusline_lines(data):
     """Footer de la statusline : une ligne `MR:` (compteurs des MR mergées et à merger, puis
-    les MR non mergées), une ligne `Notes:` (cf. _notes_line), une ligne `Next:` (l'action next, puis `(+N)` pour les
+    les MR ni mergées ni closed), une ligne `Notes:` (cf. _notes_line), une ligne `Next:` (l'action next, puis `(+N)` pour les
     autres items) et, à défaut, une ligne `Then:` atténuée (la suite proposée). Rien quand
     `display.summary` vaut `band` (le bandeau d'un panneau les reprend) ou `off`.
     Intitulés aqua, liens bleu clair, next en blanc vif, le reste atténué ;
