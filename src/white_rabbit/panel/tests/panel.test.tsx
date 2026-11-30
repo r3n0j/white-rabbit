@@ -509,21 +509,32 @@ test('a merge is told to the session at the next message, or wakes it with /rabb
   await $.prompt.submit({ text: 'encore ?' })
   expect(submitted.pop()?.context ?? []).toEqual([])
 
-  expect((await $.command.run({ command: 'rabbit', args: 'wake' })).text).toMatch(/now wakes the session/)
-  expect(kept.get('wake')).toBe(true)
-  current = { ...current, mrs: [...current.mrs, { label: 'dm-api!4', url: 'u4', state: 'merged', title: null, fresh: true }] }
+  const turn = () => $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', category: null, explanation: null } as never)
+  const mr = (iid: number, state: string) => ({ label: `dm-api!${iid}`, url: `u${iid}`, state, title: null, fresh: state === 'merged' })
+  const follow = 'Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).'
+  expect((await $.command.run({ command: 'rabbit', args: 'wake' })).text).toMatch(/woken by each merge/)
+  expect(kept.get('wake')).toBeUndefined()
+  current = { ...current, mrs: [...current.mrs, mr(4, 'merged'), mr(5, 'opened')] }
   await $.command.run({ command: 'rabbit', args: '' })
   expect(submitted).toEqual([])
-  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', category: null, explanation: null } as never)
+  await turn()
+  expect(submitted.map(s => s.text)).toEqual([`white-rabbit : la MR dm-api!4 (u4) a été mergée depuis ta dernière réponse. ${follow}`])
+  expect(submitted.pop()?.context ?? []).toEqual([])
+
+  expect((await $.command.run({ command: 'rabbit', args: 'wake all' })).text).toMatch(/once all its merge requests/)
+  current = { ...current, mrs: [...current.mrs, mr(6, 'merged')] }
+  await turn()
+  expect(submitted).toEqual([])
+  current = { ...current, mrs: current.mrs.map(m => m.url === 'u5' ? mr(5, 'closed') : m) }
+  await turn()
   expect(submitted.map(s => s.text)).toEqual([
-    'white-rabbit : la MR dm-api!4 (u4) a été mergée depuis ta dernière réponse. '
-      + 'Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).',
+    'white-rabbit : la MR dm-api!6 (u6) a été mergée depuis ta dernière réponse. '
+      + `Toutes les MR de la session sont maintenant mergées ou closed. ${follow}`,
   ])
-  expect(submitted[0].context ?? []).toEqual([])
   expect((await $.command.run({ command: 'rabbit', args: 'wake off' })).text).toMatch(/at your next message/)
 })
 
-test('the MR tab toggles waking the session on merge', async ($, on) => {
+test('the MR tab cycles how this session is woken on merge, highlighted when on', async ($, on) => {
   panes(on)
   const toasts: string[] = []
   on('ui.toast', async (_, e) => {
@@ -538,14 +549,35 @@ test('the MR tab toggles waking the session on merge', async ($, on) => {
   })
   const pane = await mount()
   expect(await pane.find({ text: /No merge request/ })).toBeDefined()
-  expect(await pane.find({ text: '○ wake the session on merge' })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: 'off' })).toBeDefined()
   await pane.press({ key: 'wake' })
   await pane.unmount()
-  expect(kept.get('wake')).toBe(true)
-  expect(toasts.pop()).toMatch(/now wakes the session/)
-  const after = await mount()
-  expect(await after.find({ text: '◉ wake the session on merge' })).toBeDefined()
-  await after.press({ key: 'wake' })
-  await after.unmount()
-  expect(kept.get('wake')).toBe(false)
+  expect(toasts.pop()).toMatch(/woken by each merge/)
+  expect(kept.get('wake')).toBeUndefined()
+  const each = await mount()
+  expect(await each.find({ type: 'Text', text: ' EACH MERGE ' })).toBeDefined()
+  await each.press({ key: 'wake' })
+  await each.unmount()
+  expect(toasts.pop()).toMatch(/once all its merge requests/)
+  const all = await mount()
+  expect(await all.find({ type: 'Text', text: ' ALL MERGED ' })).toBeDefined()
+  await all.press({ key: 'wake' })
+  await all.unmount()
+  expect(toasts.pop()).toMatch(/told at your next message/)
+})
+
+test('/rabbit wake default sets what a new session starts with, apart from this session', async ($, on) => {
+  panes(on)
+  on('process.run', async () => ({ value: { exitCode: 0, stdout: JSON.stringify(VIEW), stderr: '' } }))
+  on('command.register', async () => ({ value: undefined }))
+  on('clock.every', async () => ({ value: undefined }))
+  on('session.start', async (_, e) => ({ cwd: e.cwd }))
+  expect((await $.command.run({ command: 'rabbit', args: 'wake default all' })).text).toMatch(/sessions started from now on/)
+  expect(kept.get('wake')).toBe('all')
+  expect((await $.command.run({ command: 'rabbit', args: 'wake' })).text).toMatch(/woken by each merge/)
+  await $.session.start({ source: 'startup', cwd: '/tmp' } as never)
+  expect((await $.command.run({ command: 'rabbit', args: 'wake' })).text).toMatch(/told at your next message/)
+  expect((await $.command.run({ command: 'rabbit', args: 'wake default' })).text).toMatch(/started from now on are told/)
+  expect(kept.get('wake')).toBe('off')
+  expect((await $.command.run({ command: 'rabbit', args: 'wake maybe' })).text).toMatch(/Unknown wake/)
 })

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { Display, Git, Mr, Note, Palette, Placement, Tab, Usage, View } from '../types'
+import type { Display, Git, Mr, Note, Palette, Placement, Tab, Usage, View, Wake } from '../types'
 
 const PANE = 'white-rabbit'
 const TITLE = 'White rabbit'
@@ -30,7 +30,8 @@ const HELP_COMMANDS: [string, string][] = [
   ['/rabbit display [statusline|band|off]', 'where MR, Notes and Next show'],
   ['/rabbit place [band|hint|mode|turn]', 'where the ◧ rabbit button sits'],
   ['/rabbit color [default|matrix|night|forest|ember]', 'the palette of this pane'],
-  ['/rabbit wake [on|off]', 'a merge wakes the session (off: told at your next message)'],
+  ['/rabbit wake [off|each|all]', 'this session woken by each merge, or once all are merged'],
+  ['/rabbit wake default [off|each|all]', 'the same for the sessions started from now on'],
   ['white-rabbit update', 'install the latest release, then run setup again'],
   ['white-rabbit setup --panel', 'hooks, statusline, this pane and its alt shortcuts'],
   ['white-rabbit config set display.summary <where>', 'same as /rabbit display'],
@@ -60,7 +61,12 @@ const REQUEST_MS = 1_000
 const view = atom({ plugin: 'white-rabbit-panel', key: 'view' } as const, null)
 const announced = atom({ plugin: 'white-rabbit-panel', key: 'announced' } as const, [])
 const told = atom({ plugin: 'white-rabbit-panel', key: 'told' } as const, null)
-const wake = atom({ plugin: 'white-rabbit-panel', key: 'wake' } as const, false)
+const wake = atom({ plugin: 'white-rabbit-panel', key: 'wake' } as const, 'off')
+const WAKES: Record<Wake, { badge: string; said: string }> = {
+  off: { badge: 'off', said: 'told at your next message' },
+  each: { badge: 'EACH MERGE', said: 'woken by each merge' },
+  all: { badge: 'ALL MERGED', said: 'woken once all its merge requests are merged or closed' },
+}
 const placement = atom({ plugin: 'white-rabbit-panel', key: 'placement' } as const, 'mode')
 const palette = atom({ plugin: 'white-rabbit-panel', key: 'palette' } as const, 'default')
 const tab = atom({ plugin: 'white-rabbit-panel', key: 'tab' } as const, 'todo')
@@ -271,14 +277,22 @@ async function refresh($: EngineInterface) {
 
 async function refreshAndWake($: EngineInterface) {
   await refresh($)
-  if (!(await read($, wake))) {
+  const mode = await read($, wake)
+  const current = await read($, view)
+  if (mode === 'off' || current === null) {
     return
   }
-  const merged = await untold($, await read($, view))
-  if (merged.length > 0) {
-    await ask($, `${mergedNotice(merged)} Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).`,
-      `Woke the session on ${merged.map(mr => mr.label).join(', ')} merged`)
+  const allDone = current.mrs.every(mr => mr.state === 'merged' || mr.state === 'closed')
+  if (mode === 'all' && !allDone) {
+    return
   }
+  const merged = await untold($, current)
+  if (merged.length === 0) {
+    return
+  }
+  const done = allDone ? ' Toutes les MR de la session sont maintenant mergées ou closed.' : ''
+  await ask($, `${mergedNotice(merged)}${done} Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).`,
+    `Woke the session on ${merged.map(mr => mr.label).join(', ')} merged`)
 }
 
 async function untold($: EngineInterface, current: View | null) {
@@ -300,17 +314,26 @@ function mergedNotice(merged: Mr[]) {
     : `white-rabbit : la MR ${listed} a été mergée depuis ta dernière réponse.`
 }
 
+async function wakeByDefault($: EngineInterface): Promise<Wake> {
+  const saved = await $.store.get('wake')
+  return typeof saved === 'string' && saved in WAKES ? saved as Wake : 'off'
+}
+
 async function setWake($: EngineInterface, args: string) {
-  const asked = args.trim()
-  if (asked && asked !== 'on' && asked !== 'off') {
-    return `Unknown wake "${asked}": /rabbit wake [on|off], none to toggle.`
+  const [first = '', ...rest] = args.trim().split(/\s+/)
+  const byDefault = first === 'default'
+  const asked = byDefault ? rest.join(' ') : first
+  if (asked && !(asked in WAKES)) {
+    return `Unknown wake "${asked}": /rabbit wake [default] [${Object.keys(WAKES).join('|')}], none to cycle.`
   }
-  const wanted = asked ? asked === 'on' : !(await read($, wake))
+  const current = byDefault ? await wakeByDefault($) : await read($, wake)
+  const wanted = (asked || following(WAKES, current)) as Wake
+  if (byDefault) {
+    await $.store.set('wake', wanted)
+    return `The sessions started from now on are ${WAKES[wanted].said}.`
+  }
   await update($, wake, () => wanted)
-  await $.store.set('wake', wanted)
-  return wanted
-    ? 'A merge of one of its merge requests now wakes the session.'
-    : 'A merge of one of its merge requests is now told to the session at your next message.'
+  return `This session is now ${WAKES[wanted].said}.`
 }
 
 async function toggle($: EngineInterface) {
@@ -384,9 +407,8 @@ async function restore($: EngineInterface) {
   if (savedFolds !== null && typeof savedFolds === 'object' && !Array.isArray(savedFolds)) {
     await update($, folds, () => savedFolds as Record<string, boolean>)
   }
-  if (await $.store.get('wake') === true) {
-    await update($, wake, () => true)
-  }
+  const startWith = await wakeByDefault($)
+  await update($, wake, () => startWith)
   const savedTab = await $.store.get('tab')
   if (TABS.some(known => known.id === savedTab)) {
     await update($, tab, () => savedTab as Tab)
@@ -971,8 +993,13 @@ export const register: Register = on => {
     ]
     const mrTab = () => (
       <Box key="mr" flexDirection="column" gap={1}>
-        <Button key="wake" plain dimColor={!waking} label={`${waking ? '◉' : '○'} wake the session on merge`}
-          onPress={async () => $.ui.toast(await setWake($, waking ? 'off' : 'on'))} {...hovered(colors)} />
+        <Box key="wake-zone" flexDirection="row">
+          <Button key="wake" plain dimColor={waking === 'off'} label={`${waking === 'off' ? '○' : '◉'} wake this session `}
+            onPress={async () => $.ui.toast(await setWake($, ''))} {...hovered(colors)} />
+          {waking === 'off'
+            ? <Text key="wake-off" {...muted}>{WAKES.off.badge}</Text>
+            : <Text key="wake-on" bold color={ink} backgroundColor={colors.merged}> {WAKES[waking].badge} </Text>}
+        </Box>
         {mrs.length === 0
           ? empty('No merge request in this session.')
           : mrGroups.map(([id, title, group]) => section(id, title, group.length, () => group.map(mrRow)))}

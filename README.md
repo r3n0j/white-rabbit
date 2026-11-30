@@ -248,13 +248,17 @@ when last shown: its open or hidden state is kept across sessions.
     /rabbit display [statusline|band|off]  where the MR, Notes and Next lines show
     /rabbit place [band|hint|mode|turn]  where the ◧ rabbit button sits (mode: right of the prompt footer)
     /rabbit color [default|matrix|night|forest|ember]  the pane's palette
-    /rabbit wake [on|off]                whether a merge wakes the session (off by default)
+    /rabbit wake [off|each|all]          whether a merge wakes this session
+    /rabbit wake default [off|each|all]  the same for the sessions started from now on (off at first)
 
-Without an argument each one moves to the next choice; every choice is kept across sessions.
-When one of the session's merge requests is merged, the pane tells the session: the news rides
-along with your next message, unseen by you, or, with `/rabbit wake on`, a message from the
-pane wakes the session as soon as it is idle so that it follows up on the merge by itself.
-The `◉ wake the session on merge` toggle at the top of the MR tab does the same as `/rabbit wake`.
+Without an argument each one moves to the next choice; every choice is kept across sessions,
+save `/rabbit wake`, which holds for this session only.
+When one of the session's merge requests is merged, the pane tells the session. With `off`, the
+news rides along with your next message, unseen by you; with `each`, a message from the pane
+wakes the session as soon as it is idle so that it follows up on the merge by itself; with `all`,
+it wakes the session only once all its merge requests are merged or closed. The `wake this
+session` toggle at the top of the MR tab cycles the same three choices for this session,
+highlighted (`EACH MERGE`, `ALL MERGED`) when on.
 The MR:, Notes: and Next: headers open the pane on their tab: buttons in the band, `rabbit://tab/<tab>`
 links in the statusline that kitty hands to `white-rabbit open` with `~/.config/kitty/open-actions.conf`:
 
