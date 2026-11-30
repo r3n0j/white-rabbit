@@ -92,11 +92,11 @@ const SECTION_GLYPHS: Record<string, string> = {
 const neb = atom({ plugin: 'white-rabbit-panel', key: 'neb' } as const, false)
 const dismissed = atom({ plugin: 'white-rabbit-panel', key: 'dismissed' } as const, false)
 
-type Colors = { background?: string; accent: string; hover?: string; rule?: string; alarm?: string; tip?: string; text?: string; muted?: string; merged: string; opened: string }
+type Colors = { background?: string; accent: string; lit?: string; waits?: string; hover?: string; rule?: string; alarm?: string; tip?: string; text?: string; muted?: string; merged: string; opened: string }
 
 const PALETTES: Record<Palette, Colors> = {
   default: { accent: 'cyan', merged: 'green', opened: 'yellow' },
-  matrix: { background: '#04111b', accent: '#2ea7db', hover: '#7fb3c4', rule: '#26566e', alarm: '#e0303a', tip: '#0c2435', text: '#d8f0f8', muted: '#7fb3c4', merged: '#78d8c0', opened: '#f0b040' },
+  matrix: { background: '#04111b', accent: '#2ea7db', lit: '#579aae', waits: '#4f6f80', hover: '#7fb3c4', rule: '#26566e', alarm: '#e0303a', tip: '#0c2435', text: '#d8f0f8', muted: '#7fb3c4', merged: '#78d8c0', opened: '#f0b040' },
   night: { background: '#1e1e2e', accent: '#89b4fa', merged: 'green', opened: 'yellow' },
   forest: { background: '#1b2b22', accent: '#8fd694', merged: 'green', opened: 'yellow' },
   ember: { background: '#2b1d16', accent: '#f5a97f', merged: 'green', opened: 'yellow' },
@@ -971,20 +971,32 @@ export const register: Register = on => {
     )
 
     const awaiting = withNeb && !await read($, dismissed) && todos.some(todo => todo.next)
-    const keycap = (key: string, label: string, onPress: () => void, pressed = false) => (
-      <Box key={`${key}-zone`} paddingX={1} backgroundColor={pressed ? colors.accent : tipBackground}
-        hover={{ backgroundColor: pressed ? colors.accent : colors.rule ?? 'gray' }}>
+    const pressedColor = colors.lit ?? colors.accent
+    const keycap = (key: string, label: string, onPress: () => void, pressed: string | null = null) => (
+      <Box key={`${key}-zone`} flexShrink={0} paddingX={1} backgroundColor={pressed ?? tipBackground}
+        hover={{ backgroundColor: pressed ?? colors.rule ?? 'gray' }}>
         <Button key={key} plain label={label} onPress={onPress} hover={{ bold: true }} />
       </Box>
     )
+    const blank = (key: string, size = 1) => <Text key={key}>{' '.repeat(size)}</Text>
+    const caps: [string, string, () => void, string | null][] = [
+      ['next', '? Next', () => askWhatNext($), null],
+      ['go', '▶ Go', () => askGoOn($), null],
+      ...(awaiting ? [['done', '✓ Done', () => dismiss($), null] as [string, string, () => void, string | null]] : []),
+    ]
+    const toggles: [string, string, () => void, string | null][] = [
+      ['pilot-wake', `${waking === 'off' ? '○' : '◉'} Wake ${waking}`, async () => $.ui.toast(await setWake($, '')),
+        { off: null, each: pressedColor, all: colors.waits ?? colors.opened }[waking]],
+      ['settings', '⚙ Settings', () => toggleSettings($), shown === 'help' ? pressedColor : null],
+    ]
+    const spaced = (row: typeof caps) => row.flatMap(([key, text, onPress, pressed], i) =>
+      i === 0 ? [keycap(key, text, onPress, pressed)] : [blank(`${key}-gap`), keycap(key, text, onPress, pressed)])
+    const drawn = [...caps, ...toggles].reduce((sum, [, text]) => sum + text.length + 3, -1)
     const pilot = (
-      <Box key="pilot" flexDirection="row" gap={1}>
-        <Box key="pilot-steer" flexDirection="row" flexWrap="wrap" columnGap={1} flexGrow={1} flexShrink={1}>
-          {keycap('next', '? Next', () => askWhatNext($))}
-          {keycap('go', '▶ Go', () => askGoOn($))}
-          {awaiting && keycap('done', '✓ Done', () => dismiss($))}
-        </Box>
-        {keycap('settings', '⚙ Settings', () => toggleSettings($), shown === 'help')}
+      <Box key="pilot" flexDirection="row" overflow="hidden">
+        {spaced(caps)}
+        {blank('pilot-fill', Math.max(1, width - drawn))}
+        {spaced(toggles)}
       </Box>
     )
 
@@ -1229,6 +1241,7 @@ export const register: Register = on => {
           {sessionLine}
           {gitLine}
           {contextLine}
+          <Text key="pilot-top"> </Text>
           {pilot}
           <Text key="pilot-gap"> </Text>
           <Text key="separator" {...rule} wrap="truncate-end">{'─'.repeat(Math.max(0, width))}</Text>
