@@ -16,6 +16,9 @@ const VIEW = {
   display: 'band',
 }
 
+const AUTO = '[WR-auto]'
+const MANUAL = '[WR-manual]'
+
 const kept = new Map<string, unknown>()
 
 function panes(on: On) {
@@ -350,7 +353,7 @@ test('the pane shows the context, git, merge request details, note ages and past
   await ui.press({ key: `rebase-${VIEW.mrs[1]?.url}` })
   await ui.press({ key: `pipeline-${VIEW.mrs[1]?.url}` })
   expect(asked).toHaveLength(2)
-  expect(asked[0]).toMatch(/^Rebase la MR ops!3 \(https:/)
+  expect(asked[0]).toMatch(/^\[WR-manual\] Rebase la MR ops!3 \(https:/)
   expect(asked[1]).toMatch(/pipeline de la MR ops!3 .* est en échec/)
 
   await ui.press({ key: 'tab-notes' })
@@ -366,9 +369,10 @@ test('the pane shows the context, git, merge request details, note ages and past
   await ui.press({ key: 'git-push' })
   expect(asked[2]).toMatch(/a 1 commit de retard sur origin\/develop/)
   expect(asked.slice(3)).toEqual([
-    'Committe les 2 changements en cours de la branche develop, découpés en commits cohérents, aux conventions du repo.',
-    'Pousse les 2 commits non poussés de la branche develop : je donne mon accord pour ce push.',
+    `${MANUAL} Committe les 2 changements en cours de la branche develop, découpés en commits cohérents, aux conventions du repo.`,
+    `${MANUAL} Pousse les 2 commits non poussés de la branche develop : je donne mon accord pour ce push.`,
   ])
+  expect(asked.every(text => text.startsWith(`${MANUAL} `))).toBe(true)
   await ui.unmount()
 })
 
@@ -505,7 +509,7 @@ test('a merge is told to the session at the next message, or wakes it with /rabb
   await $.command.run({ command: 'rabbit', args: '' })
   expect(submitted).toEqual([])
   await $.prompt.submit({ text: 'et alors ?' })
-  expect(submitted.pop()?.context).toEqual([`white-rabbit : la MR ${ops3} a été mergée depuis ta dernière réponse.`])
+  expect(submitted.pop()?.context).toEqual([`${AUTO} la MR ${ops3} a été mergée depuis ta dernière réponse.`])
   await $.prompt.submit({ text: 'encore ?' })
   expect(submitted.pop()?.context ?? []).toEqual([])
 
@@ -518,7 +522,7 @@ test('a merge is told to the session at the next message, or wakes it with /rabb
   await $.command.run({ command: 'rabbit', args: '' })
   expect(submitted).toEqual([])
   await turn()
-  expect(submitted.map(s => s.text)).toEqual([`white-rabbit : la MR dm-api!4 (u4) a été mergée depuis ta dernière réponse. ${follow}`])
+  expect(submitted.map(s => s.text)).toEqual([`${AUTO} la MR dm-api!4 (u4) a été mergée depuis ta dernière réponse. ${follow}`])
   expect(submitted.pop()?.context ?? []).toEqual([])
 
   expect((await $.command.run({ command: 'rabbit', args: 'wake all' })).text).toMatch(/once all its merge requests/)
@@ -528,7 +532,7 @@ test('a merge is told to the session at the next message, or wakes it with /rabb
   current = { ...current, mrs: current.mrs.map(m => m.url === 'u5' ? mr(5, 'closed') : m) }
   await turn()
   expect(submitted.map(s => s.text)).toEqual([
-    'white-rabbit : la MR dm-api!6 (u6) a été mergée depuis ta dernière réponse. '
+    `${AUTO} la MR dm-api!6 (u6) a été mergée depuis ta dernière réponse. `
       + `Toutes les MR de la session sont maintenant mergées ou closed. ${follow}`,
   ])
   expect((await $.command.run({ command: 'rabbit', args: 'wake off' })).text).toMatch(/at your next message/)

@@ -187,9 +187,16 @@ async function loadGit($: EngineInterface, cwd: string | null | undefined): Prom
   }
 }
 
-async function ask($: EngineInterface, text: string, done: string) {
+/**
+ * Opens every message the pane sends to the session: AUTO when no one clicked (a wake on merge),
+ * MANUAL when the person did, so that a watcher (hardline) can tell an absent person from one back.
+ */
+export const AUTO = '[WR-auto]'
+export const MANUAL = '[WR-manual]'
+
+async function ask($: EngineInterface, text: string, done: string, origin = MANUAL) {
   try {
-    await $.prompt.submit({ text })
+    await $.prompt.submit({ text: `${origin} ${text}` })
     $.ui.toast(done)
   } catch {
     $.ui.toast('The session could not be asked')
@@ -298,7 +305,7 @@ async function refreshAndWake($: EngineInterface) {
   }
   const done = allDone ? ' Toutes les MR de la session sont maintenant mergées ou closed.' : ''
   await ask($, `${mergedNotice(merged)}${done} Fais ce que ce merge appelle dans cette session (nettoyage, suite du travail).`,
-    `Woke the session on ${merged.map(mr => mr.label).join(', ')} merged`)
+    `Woke the session on ${merged.map(mr => mr.label).join(', ')} merged`, AUTO)
 }
 
 async function untold($: EngineInterface, current: View | null) {
@@ -316,8 +323,8 @@ async function untold($: EngineInterface, current: View | null) {
 function mergedNotice(merged: Mr[]) {
   const listed = merged.map(mr => `${mr.label} (${mr.url})`).join(', ')
   return merged.length > 1
-    ? `white-rabbit : les MR ${listed} ont été mergées depuis ta dernière réponse.`
-    : `white-rabbit : la MR ${listed} a été mergée depuis ta dernière réponse.`
+    ? `les MR ${listed} ont été mergées depuis ta dernière réponse.`
+    : `la MR ${listed} a été mergée depuis ta dernière réponse.`
 }
 
 async function wakeByDefault($: EngineInterface): Promise<Wake> {
@@ -655,7 +662,7 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const merged = await untold($, await read($, view))
-    return next(merged.length > 0 ? { ...e, context: [...(e.context ?? []), mergedNotice(merged)] } : e)
+    return next(merged.length > 0 ? { ...e, context: [...(e.context ?? []), `${AUTO} ${mergedNotice(merged)}`] } : e)
   })
 
   on('turn.complete', async ($, e, next) => {

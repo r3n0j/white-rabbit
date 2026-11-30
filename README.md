@@ -257,7 +257,10 @@ click, the note link format (`notes.link`) included, the current choice of each 
 When one of the session's merge requests is merged, the pane tells the session. With `off`, the
 news rides along with your next message, unseen by you; with `each`, a message from the pane
 wakes the session as soon as it is idle so that it follows up on the merge by itself; with `all`,
-it wakes the session only once all its merge requests are merged or closed. The `wake this
+it wakes the session only once all its merge requests are merged or closed. Every message the
+pane sends starts with its origin, so that a watcher such as hardline can tell an absent user from
+one back at the desk: `[WR-auto]` when no one clicked (the wake, and the news riding along with your
+message), `[WR-manual]` when you did (ask to rebase, commit, push…). The `wake this
 session` toggle at the top of the MR tab cycles the same three choices for this session,
 highlighted (`EACH MERGE`, `ALL MERGED`) when on.
 The MR:, Notes: and Next: headers open the pane on their tab: buttons in the band, `rabbit://tab/<tab>`
