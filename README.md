@@ -29,7 +29,7 @@ to clone it (HTTPS credentials or SSH key).
 Requirements: Python 3.10+ and `pipx`; `glab` installed and logged in, or merge requests are
 captured but their state (opened, merged) is never refreshed.
 
-    pipx install git+https://github.com/r3n0j/white-rabbit@v0.8.0
+    pipx install git+https://github.com/r3n0j/white-rabbit@v0.9.0
     white-rabbit setup --dry-run   # shows what it will add to ~/.claude/settings.json
     white-rabbit setup
     white-rabbit setup --panel     # optional: the Claude Code panel (see Panel)
@@ -216,7 +216,7 @@ Installed from a clone rather than pipx, `update` only says so: pull that clone 
 
 `white-rabbit update` came with 0.7.0: an older install takes the latest release by hand, once.
 
-    pipx install --force git+https://github.com/r3n0j/white-rabbit@v0.8.0
+    pipx install --force git+https://github.com/r3n0j/white-rabbit@v0.9.0
     white-rabbit setup --panel     # optional: the Claude Code panel and its alt shortcuts
 
 `--force` is needed: pipx does not replace a version installed from a tag otherwise. The hooks
