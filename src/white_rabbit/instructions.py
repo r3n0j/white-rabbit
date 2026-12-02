@@ -18,9 +18,10 @@ dropped, or the next one changes), run:
 - run `white-rabbit todo` without arguments when nothing is expected and nothing is suggested."""
 
 RECAP_HEAD = """\
-End every answer, a plain answer to a question included, with this block:
+End every answer, a plain answer to a question included, with this block (its lines as shown
+between the two rules of dots, which are not part of it):
 
-```
+.....
 ---
 > ✅ **Done** : <what this answer did, in a few words>
 > ↳ 🔗 **MR** : <full url> (!<iid>)
@@ -29,7 +30,7 @@ End every answer, a plain answer to a question included, with this block:
 > 📍 **Step** : <where the work of this conversation stands>
 > 👉 **Next** : <the next concrete action expected from the user>
 > 💡 **Then** : <the follow-up you suggest, only when nothing is expected from the user>
-```
+.....
 
 A subagent never adds this block to its report: the main agent talks to the user.
 Skip the block when the turn ends only to wait for background work you launched (subagents,
@@ -85,6 +86,8 @@ Order and form
 - A `---` separator, then lines quoted with `>`, no title. Keep the emojis and the exact labels
   right after them (`**Done**`, `**Step**`, `**Next**`, `**Then**`, `**MR**`, `**Branch**`,
   `**Commit(s)**`{note_label}) so a tool can find them.
+- Plain Markdown, never inside a code fence (```): a fenced block is shown raw, `>` and `**`
+  included, even when the answer already holds another code block.
 - Labels stay in English; the content follows the language of the conversation."""
 
 TODO_LINK = """
