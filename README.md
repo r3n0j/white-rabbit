@@ -234,7 +234,9 @@ next step, and, with matrix installed while the to-do waits on you, `✓ Done` r
 the to-do left as it is; at the far right, `○ Wake off`, which cycles off, each and all for this
 session as `/rabbit wake` does, lit when on (each and all in two colors), then `⚙ Settings`, lit while pressed, puts the settings in
 place of the tabs, the tab bar included, until pressed again), then To-do, MR, Notes and Git tabs (the open one is kept) whose sections fold on a click on
-their header (MR: open, merged this turn, merged earlier and closed, the last two folded at first), and a toast when a merge request is
+their header (MR: open, merged this turn, merged earlier and closed, the last two folded at first; To-do: a `☐` before each action
+ticks it, and `⏎ Send N done` tells the session every ticked action at once, the session carrying on and
+refreshing the list), and a toast when a merge request is
 merged. Turn it on with:
 
     white-rabbit setup --panel

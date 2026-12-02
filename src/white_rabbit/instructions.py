@@ -15,7 +15,10 @@ dropped, or the next one changes), run:
   yourself, never a proposal for new work; at most 10;
 - nothing expected from the user but a follow-up worth suggesting (a new piece of work, the next
   lot): pass it alone, prefixed with [then]: white-rabbit todo "[then] <suggested follow-up>";
-- run `white-rabbit todo` without arguments when nothing is expected and nothing is suggested."""
+- run `white-rabbit todo` without arguments when nothing is expected and nothing is suggested.
+A message "[WR-manual] Fait : <action>", or "[WR-manual] Fait :" followed by one "- <action>"
+line per action, means the user ticked those actions in the white-rabbit pane: take them as
+done, carry on with what they unblock, and run `white-rabbit todo` with the list left."""
 
 RECAP_HEAD = """\
 End every answer, a plain answer to a question included, with this block (its lines as shown

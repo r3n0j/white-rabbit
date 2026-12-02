@@ -110,6 +110,7 @@ test('the pane lists the merge requests, notes and to-do, and a fresh merge is a
       plugin: 'white-rabbit-panel', surface, component: 'Pane', requestId: 'white-rabbit', props: PANE_PROPS as never,
     })
     expect(await ui.find({ type: 'Text', text: /▸ Relire ops!3/ })).toBeDefined()
+    expect((await ui.find({ key: 'done-Relire ops!3' }))?.props.label).toBe(' ☐ ')
     expect(await ui.find({ type: 'Text', text: /To-do 1/ })).toBeDefined()
     await ui.press({ key: 'tab-mr' })
     expect(kept.get('tab')).toBe('mr')
@@ -307,6 +308,7 @@ test('the pane shows the context, git, merge request details, note ages and past
     mrs: [{ ...VIEW.mrs[1], pipeline: 'failed', merge_status: 'need_rebase', comments: 2 }],
     notes: [{ ...VIEW.notes[0], at: '2026-11-25T12:00:00' }],
     past: [{ text: 'Merger ops!2', at: '2026-11-25T14:30:00' }],
+    todos: [...VIEW.todos, { text: 'Tester la page', next: false }, { text: 'Valider le plan', next: false }],
   }
   const asked: string[] = []
   on('prompt.submit', async (_, e) => {
@@ -372,6 +374,25 @@ test('the pane shows the context, git, merge request details, note ages and past
     `${MANUAL} Committe les 2 changements en cours de la branche develop, découpés en commits cohérents, aux conventions du repo.`,
     `${MANUAL} Pousse les 2 commits non poussés de la branche develop : je donne mon accord pour ce push.`,
   ])
+  await ui.press({ key: 'tab-todo' })
+  expect(await ui.find({ key: 'done-send' })).toBeUndefined()
+  await ui.press({ key: 'done-Valider le plan' })
+  await ui.press({ key: 'done-Relire ops!3' })
+  await ui.press({ key: 'done-Tester la page' })
+  await ui.press({ key: 'done-Tester la page' })
+  expect(asked).toHaveLength(5)
+  expect((await ui.find({ key: 'done-Relire ops!3' }))?.props.label).toBe(' ✔ ')
+  expect((await ui.find({ type: 'Box', key: 'Relire ops!3' }))?.props.backgroundColor).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /○ Valider le plan/ }))?.props.bold).toBe(true)
+  expect((await ui.find({ key: 'done-Tester la page' }))?.props.label).toBe(' ☐ ')
+  expect((await ui.find({ key: 'done-send' }))?.props.label).toBe(' ⏎ Send 2 done ')
+  await ui.press({ key: 'done-send' })
+  expect(asked[5]).toBe(`${MANUAL} Fait :\n- Relire ops!3\n- Valider le plan`)
+  expect(await ui.find({ key: 'done-send' })).toBeUndefined()
+  expect((await ui.find({ key: 'done-Relire ops!3' }))?.props.label).toBe(' ☐ ')
+  await ui.press({ key: 'done-Tester la page' })
+  await ui.press({ key: 'done-send' })
+  expect(asked[6]).toBe(`${MANUAL} Fait : Tester la page`)
   expect(asked.every(text => text.startsWith(`${MANUAL} `))).toBe(true)
   await ui.unmount()
 })

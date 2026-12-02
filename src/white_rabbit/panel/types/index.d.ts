@@ -63,6 +63,7 @@ declare module 'claude-code' {
       neb: boolean
       tab: Tab
       folds: Record<string, boolean>
+      ticked: string[]
       git: Git | null
       usage: Usage | null
     }

@@ -72,6 +72,7 @@ const palette = atom({ plugin: 'white-rabbit-panel', key: 'palette' } as const, 
 const tab = atom({ plugin: 'white-rabbit-panel', key: 'tab' } as const, 'todo')
 const lastTab = atom({ plugin: 'white-rabbit-panel', key: 'lastTab' } as const, 'todo')
 const folds = atom({ plugin: 'white-rabbit-panel', key: 'folds' } as const, {})
+const ticked = atom({ plugin: 'white-rabbit-panel', key: 'ticked' } as const, [])
 const git = atom({ plugin: 'white-rabbit-panel', key: 'git' } as const, null)
 const usage = atom({ plugin: 'white-rabbit-panel', key: 'usage' } as const, null)
 const FOLDED_BY_DEFAULT = ['mr-merged', 'mr-closed', 'todo-past']
@@ -203,6 +204,22 @@ async function ask($: EngineInterface, text: string, done: string, origin = MANU
   } catch {
     $.ui.toast('The session could not be asked')
   }
+}
+
+async function tick($: EngineInterface, text: string) {
+  await update($, ticked, current => current.includes(text) ? current.filter(t => t !== text) : [...current, text])
+}
+
+/** Tells the session, in one message, every ticked action still on the to-do, in list order. */
+async function tellDone($: EngineInterface, todos: { text: string }[]) {
+  const marked = await read($, ticked)
+  const done = todos.map(todo => todo.text).filter(text => marked.includes(text))
+  if (done.length === 0) {
+    return
+  }
+  const text = done.length === 1 ? `Fait : ${done[0]}` : `Fait :\n${done.map(item => `- ${item}`).join('\n')}`
+  await update($, ticked, () => [])
+  await ask($, text, done.length === 1 ? 'Told the session this action is done' : `Told the session ${done.length} actions are done`)
 }
 
 function askRebase($: EngineInterface, mr: Mr) {
@@ -864,6 +881,8 @@ export const register: Register = on => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
     const width = e.props.bodyColumns - 2
     const todos = current?.todos ?? []
+    const marked = await read($, ticked)
+    const ticks = todos.filter(todo => marked.includes(todo.text)).length
     const mrs = current?.mrs ?? []
     const notes = current?.notes ?? []
     const repo = await read($, git)
@@ -1019,9 +1038,29 @@ export const register: Register = on => {
       ? empty('Nothing expected from you.')
       : (
         <Box key="todo" flexDirection="column" gap={1}>
-          {section('todo-next', 'NEXT', todos.length, () => todos.map(todo => todo.next
-            ? <Text key={todo.text} bold color={colors.merged}>▸ {todo.text}</Text>
-            : <Text key={todo.text} color={colors.text}>○ {todo.text}</Text>))}
+          {section('todo-next', 'NEXT', todos.length, () => [
+            ...todos.map(todo => marked.includes(todo.text)
+              ? (
+                <Box key={todo.text}>
+                  <Button key={`done-${todo.text}`} plain label=" ✔ " onPress={() => tick($, todo.text)} {...hovered(colors)} />
+                  <Text bold color={todo.next ? colors.merged : colors.text}>{todo.next ? '▸' : '○'} {todo.text}</Text>
+                </Box>
+              )
+              : (
+                <Box key={todo.text}>
+                  <Button key={`done-${todo.text}`} plain label=" ☐ " onPress={() => tick($, todo.text)} {...hovered(colors)} />
+                  {todo.next
+                    ? <Text bold color={colors.merged}>▸ {todo.text}</Text>
+                    : <Text color={colors.text}>○ {todo.text}</Text>}
+                </Box>
+              )),
+            ticks > 0 && (
+              <Box key="done-send-row" marginTop={1}>
+                <Button key="done-send" plain label={` ⏎ Send ${ticks} done `} onPress={() => tellDone($, todos)}
+                  {...hovered(colors)} />
+              </Box>
+            ),
+          ])}
           {section('todo-then', 'THEN', current?.then ? 1 : 0, () => <Text {...muted}>◦ {current?.then}</Text>)}
           {section('todo-past', 'PAST', past.length, () => past.map(item => (
             <Text key={`past-${item.text}`} wrap="truncate-end">
