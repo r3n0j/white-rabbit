@@ -62,10 +62,10 @@ const view = atom({ plugin: 'white-rabbit-panel', key: 'view' } as const, null)
 const announced = atom({ plugin: 'white-rabbit-panel', key: 'announced' } as const, [])
 const told = atom({ plugin: 'white-rabbit-panel', key: 'told' } as const, null)
 const wake = atom({ plugin: 'white-rabbit-panel', key: 'wake' } as const, 'off')
-const WAKES: Record<Wake, { badge: string; said: string }> = {
-  off: { badge: 'off', said: 'told at your next message' },
-  each: { badge: 'EACH MERGE', said: 'woken by each merge' },
-  all: { badge: 'ALL MERGED', said: 'woken once all its merge requests are merged or closed' },
+const WAKES: Record<Wake, { badge: string; said: string; tip: string }> = {
+  off: { badge: 'off', said: 'told at your next message', tip: 'told at next message' },
+  each: { badge: 'EACH MERGE', said: 'woken by each merge', tip: 'woken by each merge' },
+  all: { badge: 'ALL MERGED', said: 'woken once all its merge requests are merged or closed', tip: 'woken when all merged' },
 }
 const placement = atom({ plugin: 'white-rabbit-panel', key: 'placement' } as const, 'mode')
 const palette = atom({ plugin: 'white-rabbit-panel', key: 'palette' } as const, 'default')
@@ -991,9 +991,12 @@ export const register: Register = on => {
 
     const awaiting = withNeb && !await read($, dismissed) && todos.some(todo => todo.next)
     const pressedColor = colors.lit ?? colors.accent
+    const tips: Record<string, string> = {
+      'pilot-wake': `${waking}: ${WAKES[waking].tip} · click → ${following(WAKES, waking)}`,
+    }
     const keycap = (key: string, label: string, onPress: () => void, pressed: string | null = null) => (
       <Box key={`${key}-zone`} flexShrink={0} paddingX={1} backgroundColor={pressed ?? tipBackground}
-        hover={{ backgroundColor: pressed ?? colors.rule ?? 'gray' }}>
+        hover={{ backgroundColor: pressed ?? colors.rule ?? 'gray', ...(tips[key] ? { scope: `${key}-tip` } : {}) }}>
         <Button key={key} plain label={label} onPress={onPress} hover={{ bold: true }} />
       </Box>
     )
@@ -1016,6 +1019,16 @@ export const register: Register = on => {
         {spaced(caps)}
         {blank('pilot-fill', Math.max(1, width - drawn))}
         {spaced(toggles)}
+      </Box>
+    )
+    const pilotGap = (
+      <Box key="pilot-gap" height={1} overflow="hidden">
+        {Object.entries(tips).map(([key, text]) => (
+          <Box key={`${key}-tip-card`} display="none" hover={{ scope: `${key}-tip`, display: 'flex' }}
+            flexGrow={1} backgroundColor={tipBackground} paddingX={1}>
+            <Text color={tipColor} wrap="truncate-end">{text}</Text>
+          </Box>
+        ))}
       </Box>
     )
 
@@ -1282,7 +1295,7 @@ export const register: Register = on => {
           {contextLine}
           <Text key="pilot-top"> </Text>
           {pilot}
-          <Text key="pilot-gap"> </Text>
+          {pilotGap}
           <Text key="separator" {...rule} wrap="truncate-end">{'─'.repeat(Math.max(0, width))}</Text>
         </Box>
         {shown !== 'help' && tabs}
